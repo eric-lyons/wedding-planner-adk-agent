@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -40,12 +41,43 @@ class _FakeGenaiClient:
         self.models = _FakeModelsApi(responses)
 
 
-def test_load_settings_defaults_and_span_capture(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS", raising=False)
-    monkeypatch.delenv("PLANNER_MODEL", raising=False)
-    monkeypatch.delenv("WORKER_MODEL", raising=False)
+_SETTINGS_ENV_VARS = (
+    "GOOGLE_GENAI_USE_VERTEXAI",
+    "GOOGLE_GENAI_USE_ENTERPRISE",
+    "GOOGLE_API_KEY",
+    "GOOGLE_CLOUD_PROJECT",
+    "GOOGLE_CLOUD_LOCATION",
+    "AGENT_ENGINE_ID",
+    "PLANNER_MODEL",
+    "WORKER_MODEL",
+    "SHEETS_BACKEND",
+    "SHEETS_MOCK_DIR",
+    "SHEETS_CREDENTIALS_SECRET_NAME",
+    "SESSION_BACKEND",
+    "SESSION_DB_URL",
+    "MEMORY_BACKEND",
+    "MEMORY_DB_PATH",
+    "MODEL_ARMOR_PROMPT_TEMPLATE",
+    "MODEL_ARMOR_RESPONSE_TEMPLATE",
+    "MODEL_ARMOR_TOOL_OUTPUT_TEMPLATE",
+    "CLOUD_DLP_DEIDENTIFY_TEMPLATE",
+    "ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS",
+    "OTEL_EXPORTER_MODE",
+    "LOG_LEVEL",
+)
 
-    settings = load_settings(apply_env_defaults=True)
+
+def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in _SETTINGS_ENV_VARS:
+        monkeypatch.delenv(var, raising=False)
+
+
+def test_load_settings_defaults_and_span_capture(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _clear_settings_env(monkeypatch)
+
+    settings = load_settings(dotenv_path=tmp_path / "missing.env", apply_env_defaults=True)
 
     assert settings.adk_capture_message_content_in_spans == "false"
     assert os.environ["ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS"] == "false"
@@ -56,10 +88,13 @@ def test_load_settings_defaults_and_span_capture(monkeypatch: pytest.MonkeyPatch
     assert settings.memory_backend == "sqlite"
 
 
-def test_load_settings_rejects_invalid_bool(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_load_settings_rejects_invalid_bool(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _clear_settings_env(monkeypatch)
     monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "maybe")
     with pytest.raises(ValueError, match="GOOGLE_GENAI_USE_VERTEXAI"):
-        load_settings(apply_env_defaults=False)
+        load_settings(dotenv_path=tmp_path / "missing.env", apply_env_defaults=False)
 
 
 def test_verify_regional_models_returns_availability_and_propagates_non_404() -> None:

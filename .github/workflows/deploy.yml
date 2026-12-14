@@ -23,7 +23,7 @@ jobs:
     name: Deploy to Staging
     runs-on: ubuntu-latest
     environment: staging
-    if: github.event_name == 'push' || github.event.inputs.target_environment == 'staging' || github.event.inputs.target_environment == 'prod'
+    if: (github.event_name == 'push' || github.event.inputs.target_environment == 'staging' || github.event.inputs.target_environment == 'prod') && vars.WIF_PROVIDER != '' && vars.CICD_SERVICE_ACCOUNT != '' && vars.GCP_PROJECT_ID != ''
 
     steps:
       - name: Checkout repository
@@ -52,7 +52,7 @@ jobs:
       - name: Verify regional Gemini models in Vertex AI
         env:
           GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_MODEL_LOCATION || 'global' }}
           PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
           WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
         run: |
@@ -76,7 +76,7 @@ jobs:
         env:
           GOOGLE_GENAI_USE_VERTEXAI: "true"
           GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_MODEL_LOCATION || 'global' }}
           PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
           WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
           SHEETS_BACKEND: gsheets
@@ -104,7 +104,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: deploy-staging
     environment: production
-    if: github.event_name == 'push' || github.event.inputs.target_environment == 'prod'
+    if: (github.event_name == 'push' || github.event.inputs.target_environment == 'prod') && vars.WIF_PROVIDER != '' && vars.CICD_SERVICE_ACCOUNT != '' && vars.GCP_PROJECT_ID != ''
 
     steps:
       - name: Checkout repository
@@ -133,7 +133,7 @@ jobs:
       - name: Verify regional Gemini models in Vertex AI
         env:
           GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_MODEL_LOCATION || 'global' }}
           PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
           WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
         run: |
@@ -157,7 +157,7 @@ jobs:
         env:
           GOOGLE_GENAI_USE_VERTEXAI: "true"
           GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_MODEL_LOCATION || 'global' }}
           PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
           WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
           SHEETS_BACKEND: gsheets
