@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual environments & local config
+.venv/
+.env
+.env.local
+
+# ADK & local databases / mock backends
+.adk/
+*.db
+*.sqlite*
+.mock_sheets/
+
+# Test & linter caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Terraform & secrets
+.terraform/
+*.tfstate*
+terraform.tfvars
+*credentials*.json
+*service-account*.json

@@ -1,0 +1,50 @@
+[project]
+name = "wedding-planner-adk-agent"
+version = "0.1.0"
+description = "Multi-agent wedding planner built with Google ADK"
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk[db,eval,otel]>=2.15.0,<3.0.0",
+    "aiosqlite>=0.20.0",
+    "gspread>=6.1.0",
+    "google-auth>=2.35.0",
+    "pydantic>=2.12.0",
+    "structlog>=24.4.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+gcp = [
+    "google-adk[gcp]>=2.15.0,<3.0.0",
+    "google-cloud-dlp>=3.30.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["wedding_planner*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+  "live_eval: live ADK AgentEvaluator tests requiring Gemini or Vertex AI credentials",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+disallow_untyped_defs = true

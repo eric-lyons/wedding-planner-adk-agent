@@ -1,0 +1,181 @@
+name: Deploy to Vertex AI Agent Engine
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "Target deployment environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - prod
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    environment: staging
+    if: github.event_name == 'push' || github.event.inputs.target_environment == 'staging' || github.event.inputs.target_environment == 'prod'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.CICD_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[gcp]"
+
+      - name: Verify regional Gemini models in Vertex AI
+        env:
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
+          WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
+        run: |
+          python - << 'EOF'
+          import os
+          import sys
+          from wedding_planner.config import verify_regional_models
+
+          project = os.environ["GOOGLE_CLOUD_PROJECT"]
+          location = os.environ["GOOGLE_CLOUD_LOCATION"]
+          models = (os.environ["PLANNER_MODEL"], os.environ["WORKER_MODEL"])
+          status = verify_regional_models(project, location, models=models)
+          print("Regional model verification:", status)
+          missing = [name for name, ok in status.items() if not ok]
+          if missing:
+              print(f"ERROR: Models unavailable in {location}: {missing}")
+              sys.exit(1)
+          EOF
+
+      - name: Deploy ADK agent to Vertex AI Agent Engine (Staging)
+        env:
+          GOOGLE_GENAI_USE_VERTEXAI: "true"
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
+          WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
+          SHEETS_BACKEND: gsheets
+          SHEETS_CREDENTIALS_SECRET_NAME: ${{ vars.SHEETS_CREDENTIALS_SECRET_NAME }}
+          SESSION_BACKEND: vertex
+          MEMORY_BACKEND: vertex
+          MODEL_ARMOR_PROMPT_TEMPLATE: ${{ vars.MODEL_ARMOR_PROMPT_TEMPLATE }}
+          MODEL_ARMOR_RESPONSE_TEMPLATE: ${{ vars.MODEL_ARMOR_RESPONSE_TEMPLATE }}
+          MODEL_ARMOR_TOOL_OUTPUT_TEMPLATE: ${{ vars.MODEL_ARMOR_TOOL_OUTPUT_TEMPLATE }}
+          CLOUD_DLP_DEIDENTIFY_TEMPLATE: ${{ vars.CLOUD_DLP_DEIDENTIFY_TEMPLATE }}
+          ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS: "false"
+          OTEL_EXPORTER_MODE: gcp
+        run: |
+          adk deploy agent_engine \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --region="${{ vars.GCP_REGION || 'us-central1' }}" \
+            --display_name="virtual-wedding-planner-staging" \
+            --service_account="${{ vars.RUNTIME_SERVICE_ACCOUNT }}" \
+            --otel_to_cloud \
+            --update_if_exists \
+            wedding_planner
+
+  deploy-prod:
+    name: Deploy to Production (Manual Approval)
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    environment: production
+    if: github.event_name == 'push' || github.event.inputs.target_environment == 'prod'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.CICD_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[gcp]"
+
+      - name: Verify regional Gemini models in Vertex AI
+        env:
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
+          WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
+        run: |
+          python - << 'EOF'
+          import os
+          import sys
+          from wedding_planner.config import verify_regional_models
+
+          project = os.environ["GOOGLE_CLOUD_PROJECT"]
+          location = os.environ["GOOGLE_CLOUD_LOCATION"]
+          models = (os.environ["PLANNER_MODEL"], os.environ["WORKER_MODEL"])
+          status = verify_regional_models(project, location, models=models)
+          print("Regional model verification:", status)
+          missing = [name for name, ok in status.items() if not ok]
+          if missing:
+              print(f"ERROR: Models unavailable in {location}: {missing}")
+              sys.exit(1)
+          EOF
+
+      - name: Deploy ADK agent to Vertex AI Agent Engine (Production)
+        env:
+          GOOGLE_GENAI_USE_VERTEXAI: "true"
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_REGION || 'us-central1' }}
+          PLANNER_MODEL: ${{ vars.PLANNER_MODEL || 'gemini-3.1-pro-preview' }}
+          WORKER_MODEL: ${{ vars.WORKER_MODEL || 'gemini-3.5-flash' }}
+          SHEETS_BACKEND: gsheets
+          SHEETS_CREDENTIALS_SECRET_NAME: ${{ vars.SHEETS_CREDENTIALS_SECRET_NAME }}
+          SESSION_BACKEND: vertex
+          MEMORY_BACKEND: vertex
+          MODEL_ARMOR_PROMPT_TEMPLATE: ${{ vars.MODEL_ARMOR_PROMPT_TEMPLATE }}
+          MODEL_ARMOR_RESPONSE_TEMPLATE: ${{ vars.MODEL_ARMOR_RESPONSE_TEMPLATE }}
+          MODEL_ARMOR_TOOL_OUTPUT_TEMPLATE: ${{ vars.MODEL_ARMOR_TOOL_OUTPUT_TEMPLATE }}
+          CLOUD_DLP_DEIDENTIFY_TEMPLATE: ${{ vars.CLOUD_DLP_DEIDENTIFY_TEMPLATE }}
+          ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS: "false"
+          OTEL_EXPORTER_MODE: gcp
+        run: |
+          adk deploy agent_engine \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --region="${{ vars.GCP_REGION || 'us-central1' }}" \
+            --display_name="virtual-wedding-planner-prod" \
+            --service_account="${{ vars.RUNTIME_SERVICE_ACCOUNT }}" \
+            --otel_to_cloud \
+            --update_if_exists \
+            wedding_planner

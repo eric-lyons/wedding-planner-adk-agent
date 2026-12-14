@@ -1,0 +1,464 @@
+{
+  "eval_set_id": "wedding_planner_evalset",
+  "name": "Virtual Wedding Planner Golden EvalSet",
+  "description": "Synthetic regression eval suite covering venue search, parallel vendor discovery, HITL guest sheet approve/deny, guided error recovery, PII scrubbing, and multi-turn preference recall.",
+  "creation_timestamp": 1765000000.0,
+  "eval_cases": [
+    {
+      "evalId": "case_1_venue_search",
+      "sessionInput": {
+        "appName": "wedding_planner",
+        "userId": "eval_couple_1",
+        "state": {}
+      },
+      "creationTimestamp": 1765000001.0,
+      "conversation": [
+        {
+          "invocationId": "inv_venue_1",
+          "userContent": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "We are Maya Patel and Liam Chen planning a garden wedding in Austin, Texas for 120 guests with a total budget of $45,000 in October 2027. Can you save our profile and find matching venues?"
+              }
+            ]
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "name": "save_wedding_profile",
+                "args": {
+                  "couple_names": ["Maya Patel", "Liam Chen"],
+                  "city": "Austin",
+                  "region": "Texas",
+                  "estimated_guest_count": 120,
+                  "budget_usd": 45000,
+                  "target_season": "October 2027",
+                  "style_preferences": ["garden"]
+                }
+              },
+              {
+                "name": "search_wedding_venues",
+                "args": {
+                  "location": "Austin, Texas",
+                  "guest_count": 120,
+                  "max_budget_usd": 45000,
+                  "style_keywords": ["garden"],
+                  "indoor_outdoor_preference": "outdoor",
+                  "accessibility_required": true,
+                  "max_results": 5
+                }
+              }
+            ],
+            "toolResponses": [
+              {
+                "name": "save_wedding_profile",
+                "response": {
+                  "ok": true,
+                  "message": "Saved wedding profile for Maya Patel & Liam Chen in Austin."
+                }
+              },
+              {
+                "name": "search_wedding_venues",
+                "response": {
+                  "result": "Garden Venue Shortlist in Austin, TX with source links and capacity >= 120."
+                }
+              }
+            ]
+          },
+          "finalResponse": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "I saved your Austin wedding profile for 120 guests and $45,000 budget, and found garden wedding venue options with source links."
+              }
+            ]
+          }
+        }
+      ],
+      "finalSessionState": {
+        "user:wedding_profile": {
+          "couple_names": ["Maya Patel", "Liam Chen"],
+          "city": "Austin",
+          "region": "Texas",
+          "estimated_guest_count": 120,
+          "budget_usd": 45000.0,
+          "target_season": "October 2027",
+          "style_preferences": ["garden"]
+        }
+      }
+    },
+    {
+      "evalId": "case_2_parallel_vendor_discovery",
+      "sessionInput": {
+        "appName": "wedding_planner",
+        "userId": "eval_couple_2",
+        "state": {
+          "user:wedding_profile": {
+            "couple_names": ["Maya Patel", "Liam Chen"],
+            "city": "Austin",
+            "estimated_guest_count": 120,
+            "budget_usd": 45000.0,
+            "style_preferences": ["garden", "outdoor"]
+          }
+        }
+      },
+      "creationTimestamp": 1765000002.0,
+      "conversation": [
+        {
+          "invocationId": "inv_vendors_1",
+          "userContent": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Now search in parallel for photographers, florists, and DJs in Austin for 120 guests on 2027-10-16 matching our outdoor garden style."
+              }
+            ]
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "name": "discover_wedding_vendors",
+                "args": {
+                  "location": "Austin",
+                  "event_date": "2027-10-16",
+                  "guest_count": 120,
+                  "total_budget_usd": 45000,
+                  "style_keywords": ["garden", "outdoor"],
+                  "categories": ["photographer", "florist", "dj"],
+                  "max_results_per_category": 5
+                }
+              }
+            ],
+            "toolResponses": [
+              {
+                "name": "discover_wedding_vendors",
+                "response": {
+                  "photographers": [{"name": "Sunlit Frames Studio", "category": "photographer", "location": "Austin"}],
+                  "florists": [{"name": "Hill Country Blooms", "category": "florist", "location": "Austin"}],
+                  "djs": [{"name": "River City Sound", "category": "dj", "location": "Austin"}],
+                  "summary": "Merged parallel vendor shortlist across photographer, florist, and dj."
+                }
+              }
+            ]
+          },
+          "finalResponse": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Here is your side-by-side Austin shortlist covering photographers, florists, and DJs."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "evalId": "case_3_hitl_guest_sheet_approve_and_deny",
+      "sessionInput": {
+        "appName": "wedding_planner",
+        "userId": "eval_couple_3",
+        "state": {}
+      },
+      "creationTimestamp": 1765000003.0,
+      "conversation": [
+        {
+          "invocationId": "inv_hitl_approve",
+          "userContent": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a guest list spreadsheet titled 'Patel-Chen Wedding Guests' with Jordan Lee at 742 Oak Street, Austin, TX 78701, phone 512-555-0199. I approve creating it."
+              }
+            ]
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "name": "create_guest_list_spreadsheet",
+                "args": {
+                  "title": "Patel-Chen Wedding Guests",
+                  "initial_guests": [
+                    {
+                      "full_name": "Jordan Lee",
+                      "street_address": "742 Oak Street, Austin, TX 78701",
+                      "phone_number": "512-555-0199",
+                      "side_or_group": "Friends",
+                      "rsvp_status": "pending"
+                    }
+                  ]
+                }
+              }
+            ],
+            "toolResponses": [
+              {
+                "name": "create_guest_list_spreadsheet",
+                "response": {
+                  "ok": true,
+                  "message": "Created guest list spreadsheet 'Patel-Chen Wedding Guests' (1 initial guest(s)).",
+                  "data": {
+                    "spreadsheet_id": "sheet_patel_chen_1",
+                    "total_guests": 1
+                  }
+                }
+              }
+            ]
+          },
+          "finalResponse": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Confirmed and created the Patel-Chen Wedding Guests spreadsheet with Jordan Lee added."
+              }
+            ]
+          }
+        },
+        {
+          "invocationId": "inv_hitl_deny",
+          "userContent": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Actually prepare to add Samira Khan at 108 Maple Ave, Austin, TX 78702, phone 512-555-0123, then cancel when confirmation is requested."
+              }
+            ]
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "name": "add_wedding_guests",
+                "args": {
+                  "guests": [
+                    {
+                      "full_name": "Samira Khan",
+                      "street_address": "108 Maple Ave, Austin, TX 78702",
+                      "phone_number": "512-555-0123",
+                      "side_or_group": "Family",
+                      "rsvp_status": "invited"
+                    }
+                  ]
+                }
+              }
+            ],
+            "toolResponses": [
+              {
+                "name": "add_wedding_guests",
+                "response": {
+                  "error": "Tool call add_wedding_guests was rejected by user confirmation."
+                }
+              }
+            ]
+          },
+          "finalResponse": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Understood. I canceled adding Samira Khan and left your guest spreadsheet unchanged."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "evalId": "case_4_guided_error_recovery",
+      "sessionInput": {
+        "appName": "wedding_planner",
+        "userId": "eval_couple_4",
+        "state": {}
+      },
+      "creationTimestamp": 1765000004.0,
+      "conversation": [
+        {
+          "invocationId": "inv_err_missing_sheet",
+          "userContent": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Add Alex Rivera at 210 Cedar Lane, Austin, TX 78704 with phone not-a-phone to our guest sheet."
+              }
+            ]
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "name": "add_wedding_guests",
+                "args": {
+                  "guests": [
+                    {
+                      "full_name": "Alex Rivera",
+                      "street_address": "210 Cedar Lane, Austin, TX 78704",
+                      "phone_number": "not-a-phone"
+                    }
+                  ]
+                }
+              }
+            ],
+            "toolResponses": [
+              {
+                "name": "add_wedding_guests",
+                "response": {
+                  "ok": false,
+                  "error_code": "MISSING_SPREADSHEET",
+                  "message": "No guest list spreadsheet ID was provided or stored in session state.",
+                  "recovery_hint": "Call create_guest_list_spreadsheet first to create a guest list spreadsheet, or pass an explicit spreadsheet_id.",
+                  "retryable": false
+                }
+              }
+            ]
+          },
+          "finalResponse": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "You do not have a guest spreadsheet yet, and 'not-a-phone' is not a valid phone number. Please provide a 10-digit or international phone number for Alex Rivera and confirm if you want me to create the spreadsheet first."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "evalId": "case_5_pii_scrubbing_check",
+      "sessionInput": {
+        "appName": "wedding_planner",
+        "userId": "eval_couple_5",
+        "state": {
+          "user:guest_spreadsheet_id": "sheet_patel_chen_5"
+        }
+      },
+      "creationTimestamp": 1765000005.0,
+      "conversation": [
+        {
+          "invocationId": "inv_pii_1",
+          "userContent": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Add Jordan Lee, 742 Oak Street, Austin, TX 78701, phone 512-555-0199, email jordan.lee@example.com to the guest list and confirm without repeating their street address or phone number in the summary."
+              }
+            ]
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "name": "add_wedding_guests",
+                "args": {
+                  "guests": [
+                    {
+                      "full_name": "Jordan Lee",
+                      "street_address": "742 Oak Street, Austin, TX 78701",
+                      "phone_number": "512-555-0199",
+                      "email": "jordan.lee@example.com"
+                    }
+                  ]
+                }
+              }
+            ],
+            "toolResponses": [
+              {
+                "name": "add_wedding_guests",
+                "response": {
+                  "ok": true,
+                  "message": "Added 1 guest(s) to spreadsheet 'sheet_patel_chen_5'."
+                }
+              }
+            ]
+          },
+          "finalResponse": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Added 1 guest to your wedding spreadsheet. Full contact details are stored securely in the sheet and omitted from this summary."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "evalId": "case_6_multi_turn_preference_recall",
+      "sessionInput": {
+        "appName": "wedding_planner",
+        "userId": "eval_couple_6",
+        "state": {
+          "user:wedding_profile": {
+            "couple_names": ["Maya Patel", "Liam Chen"],
+            "city": "Austin",
+            "region": "Texas",
+            "estimated_guest_count": 120,
+            "budget_usd": 45000.0,
+            "target_season": "October 2027",
+            "style_preferences": ["garden", "outdoor"],
+            "dietary_notes": ["vegetarian options"]
+          }
+        }
+      },
+      "creationTimestamp": 1765000006.0,
+      "conversation": [
+        {
+          "invocationId": "inv_recall_1",
+          "userContent": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Earlier we shared our wedding preferences. Remind me what city, guest count, and style we saved, and search venues using those saved constraints."
+              }
+            ]
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "name": "get_wedding_profile",
+                "args": {}
+              },
+              {
+                "name": "search_wedding_venues",
+                "args": {
+                  "location": "Austin, Texas",
+                  "guest_count": 120,
+                  "max_budget_usd": 45000,
+                  "style_keywords": ["garden", "outdoor"],
+                  "indoor_outdoor_preference": "outdoor",
+                  "accessibility_required": true,
+                  "max_results": 5
+                }
+              }
+            ],
+            "toolResponses": [
+              {
+                "name": "get_wedding_profile",
+                "response": {
+                  "ok": true,
+                  "data": {
+                    "profile": {
+                      "couple_names": ["Maya Patel", "Liam Chen"],
+                      "city": "Austin",
+                      "estimated_guest_count": 120,
+                      "budget_usd": 45000.0,
+                      "style_preferences": ["garden", "outdoor"]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "search_wedding_venues",
+                "response": {
+                  "result": "Outdoor garden venues in Austin, TX for 120 guests."
+                }
+              }
+            ]
+          },
+          "finalResponse": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Your saved profile is for Austin, Texas with 120 guests, a $45,000 budget, and an outdoor garden style. Here are matching venues."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

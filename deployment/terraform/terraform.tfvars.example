@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars and populate with your GCP project values.
+# Never commit terraform.tfvars or any service account JSON files.
+
+project_id        = "your-gcp-project-id"
+region            = "us-central1"
+environment       = "staging"
+github_repository = "eric-lyons/wedding-planner-adk-agent"
+
+planner_model      = "gemini-3.1-pro-preview"
+worker_model       = "gemini-3.5-flash"
+enable_model_armor = true

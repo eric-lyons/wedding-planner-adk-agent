@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    name: Lint, Typecheck, Tests & Eval Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project with dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,gcp]"
+
+      - name: Run Ruff lint check
+        run: ruff check .
+
+      - name: Run Mypy static type check
+        run: mypy wedding_planner
+
+      - name: Run offline pytest suite (unit + eval schema/regression checks)
+        env:
+          SHEETS_BACKEND: mock
+          SESSION_BACKEND: memory
+          MEMORY_BACKEND: memory
+          ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS: "false"
+          OTEL_EXPORTER_MODE: none
+        run: pytest -v
+
+      - name: Secret and repository hygiene check
+        run: |
+          python - << 'EOF'
+          import re
+          import sys
+          from pathlib import Path
+
+          forbidden_files = [".env", "terraform.tfvars", "deployment/terraform/terraform.tfvars"]
+          for rel in forbidden_files:
+              if Path(rel).exists():
+                  print(f"ERROR: Forbidden secret/config file committed: {rel}")
+                  sys.exit(1)
+
+          key_prefix = "AI" + "za"
+          priv_header = "-----BEGIN "
+          patterns = [
+              ("api_key_literal", re.compile(rf"{key_prefix}[0-9A-Za-z_-]{{30,}}")),
+              ("private_key_block", re.compile(rf"{re.escape(priv_header)}.*PRIVATE KEY-----")),
+              ("unicode_em_dash", re.compile(r"\u2014")),
+          ]
+
+          roots = [Path("wedding_planner"), Path("tests"), Path("deployment"), Path("docs"), Path("README.md")]
+          errors = []
+          for root in roots:
+              files = [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file()]
+              for path in files:
+                  if any(part.startswith(".") or part == "__pycache__" for part in path.parts):
+                      continue
+                  try:
+                      text = path.read_text(encoding="utf-8")
+                  except UnicodeDecodeError:
+                      continue
+                  for label, pat in patterns:
+                      if pat.search(text):
+                          errors.append(f"{path}: matched {label}")
+
+          if errors:
+              print("Hygiene check failures:")
+              for err in errors:
+                  print(" -", err)
+              sys.exit(1)
+          print("Hygiene check passed cleanly.")
+          EOF
+
+  terraform-format:
+    name: Terraform Format and Validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        run: terraform -chdir=deployment/terraform fmt -check -diff
+
+      - name: Initialize Terraform (without backend)
+        run: terraform -chdir=deployment/terraform init -backend=false
+
+      - name: Validate Terraform configuration
+        run: terraform -chdir=deployment/terraform validate
